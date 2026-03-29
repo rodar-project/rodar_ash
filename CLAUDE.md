@@ -14,9 +14,13 @@ The core Rodar engine lives at `../rodar` (path dependency). See its CLAUDE.md f
 mix deps.get          # Fetch dependencies
 mix compile           # Compile
 mix test              # Run all tests
-mix test test/rodar/ash/process_definition_test.exs      # Single file
-mix test test/rodar/ash/process_definition_test.exs:10   # Single test at line
+mix test test/rodar/ash_test.exs                    # Single file
+mix test test/rodar/ash_test.exs:36                 # Single test at line
 mix format            # Format code (imports Ash & AshPostgres DSL)
+mix docs              # Generate ExDoc documentation
+mix ash.codegen <name>  # Generate migrations after resource changes
+mix ash.setup         # Create database and run migrations
+mix ash.migrate       # Run pending migrations
 ```
 
 Test support modules go in `test/support/` (compiled via `elixirc_paths(:test)`).
@@ -26,12 +30,16 @@ Test support modules go in `test/support/` (compiled via `elixirc_paths(:test)`)
 ### Layered Design
 
 ```
-Rodar.Ash (facade)          — Public API: deploy, start, complete_task, pending_tasks, etc.
-  └─ Rodar.Ash.Domain       — Ash domain registering all resources
-       ├─ ProcessDefinition  — BPMN definition storage (parse, cache lanes, version)
-       ├─ ProcessInstance    — Workflow execution instance (status, data, history)
-       └─ TaskInstance       — Individual user/manual tasks (pending, complete, cancel)
-           └─ Rodar.Ash.Repo — AshPostgres repo (PG 16+, ash-functions, uuid-ossp)
+Rodar.Ash (facade)              — Public API: deploy, start, complete_task, etc.
+  ├─ Rodar.Ash.Domain           — Ash domain registering all resources
+  │    ├─ ProcessDefinition     — BPMN definition storage (parse, cache, version)
+  │    ├─ ProcessInstance       — Workflow instance (status, data, history)
+  │    └─ TaskInstance          — User/manual tasks (pending, complete, cancel)
+  │
+  ├─ Rodar.Ash.Runtime          — Core bridge: activate, wire hooks, sync state
+  ├─ Rodar.Ash.ProcessTracker   — Bidirectional PID <-> instance_id mapping (ETS)
+  ├─ Rodar.Ash.DefinitionCache  — Parsed BPMN cache + Rodar.Registry bridge (ETS)
+  └─ Rodar.Ash.Repo             — AshPostgres repo (PG 16+)
 ```
 
 ### Resources and Tables
@@ -42,25 +50,24 @@ Rodar.Ash (facade)          — Public API: deploy, start, complete_task, pendin
 | `ProcessInstance` | `rodar_process_instances` | `:read`, `:start`, `:sync_state` |
 | `TaskInstance` | `rodar_task_instances` | `:read`, `:pending`, `:for_lane`, `:create`, `:complete`, `:cancel` |
 
-### Relationships
+### Custom Ash Changes
 
-- `ProcessInstance` belongs_to `ProcessDefinition` (via `definition_id`)
-- `TaskInstance` belongs_to `ProcessInstance` (via `process_instance_id`)
-- `ProcessInstance` has_many `TaskInstance`
+- `Rodar.Ash.Changes.DeployProcess` — On `:deploy`: parses BPMN, extracts lanes/names, auto-versions, registers in cache (after_action).
+- `Rodar.Ash.Changes.StartProcess` — On `:start`: loads definition, snapshots BPMN, activates engine (after_transaction).
 
 ### Key Design Decisions
 
 1. **Lane set and node names cached at deploy time** — stored on `ProcessDefinition` to avoid re-parsing BPMN XML on every task query.
 2. **Hooks registered before activation** — ensures all BPMN nodes dispatch events.
-3. **State sync after activation** — batch-captures visited nodes rather than per-node DB writes.
-4. **PubSub at boundaries only** — broadcasts on state transitions, not every internal step.
+3. **State sync after activation returns** — batch-captures visited nodes rather than per-node DB writes. Hooks must never call back to the Rodar.Process GenServer (deadlock risk).
+4. **after_transaction for activation** — the DB record must be committed before engine hooks can create TaskInstance records with foreign keys.
 5. **Identity constraint** — `ProcessDefinition` has a unique identity on `(process_key, version)`.
 
-### Planned Modules (not yet implemented)
+### Relationships
 
-- `Rodar.Ash.Runtime` — Activates instances, wires Rodar hooks, syncs state to DB
-- `Rodar.Ash.ProcessTracker` — Maps PIDs to instance IDs (GenServer or Registry)
-- `Rodar.Ash.DefinitionCache` — Caches definitions and registers with `Rodar.Registry`
+- `ProcessInstance` belongs_to `ProcessDefinition` (via `definition_id`)
+- `TaskInstance` belongs_to `ProcessInstance` (via `process_instance_id`)
+- `ProcessInstance` has_many `TaskInstance`
 
 ## Dependencies
 
@@ -69,10 +76,11 @@ Rodar.Ash (facade)          — Public API: deploy, start, complete_task, pendin
 - **ash_postgres** (~> 2.0) — PostgreSQL data layer
 - **phoenix_pubsub** (~> 2.0, optional) — Real-time event broadcasting
 - **jason** (~> 1.4) — JSON encoding
+- **ex_doc** (~> 0.34, dev only) — Documentation generation
 
 ## Implementation Status
 
-The project skeleton is complete (resources, domain, repo, facade signatures). All facade functions currently raise "not implemented". Phase 1 (MVP) focuses on: implementing action changes, runtime module, process tracker, definition cache, migrations, and tests. See `PRD.md` for the full roadmap (Phases 1-4).
+Phase 1 (MVP) is complete: full workflow execution from deploy through task completion with PostgreSQL persistence. See `PRD.md` for the roadmap (Phases 2-4: persistence adapter, PubSub, installer, GraphQL/JSON:API).
 
 ## Commit Message Format
 

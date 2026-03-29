@@ -11,4 +11,31 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Added
 
-- Initial release
+- **Facade API** (`Rodar.Ash`) — High-level functions: `deploy/3`, `start/3`,
+  `complete_task/3`, `pending_tasks/2`, `status/1`, `history/1`, `data/1`,
+  `terminate/1`
+- **Ash Resources**
+  - `ProcessDefinition` — BPMN definition storage with deploy, deprecate actions,
+    lane set and node name caching, auto-versioning per process key
+  - `ProcessInstance` — Workflow instance tracking with status lifecycle
+    (created → running → suspended → completed/error/terminated), definition
+    snapshots, and state synchronization
+  - `TaskInstance` — User and manual task records with pending/completed/cancelled
+    lifecycle, lane assignment, and lane-filtered queries
+- **Runtime bridge** (`Rodar.Ash.Runtime`) — Core integration between Ash
+  persistence and Rodar's in-memory engine: instance activation, hook wiring,
+  state synchronization, and task resumption
+- **Process tracker** (`Rodar.Ash.ProcessTracker`) — Bidirectional PID to
+  instance ID mapping with automatic cleanup on process exit
+- **Definition cache** (`Rodar.Ash.DefinitionCache`) — ETS-backed cache for
+  parsed BPMN definitions bridging to `Rodar.Registry`
+- **Custom Ash changes**
+  - `DeployProcess` — Parses BPMN XML, extracts lanes and node names,
+    auto-increments version, registers with engine
+  - `StartProcess` — Loads and validates definition, snapshots BPMN XML,
+    activates engine process after transaction commit
+- **OTP application** (`RodarAsh.Application`) — Supervisor for Repo,
+  DefinitionCache, and ProcessTracker
+- **Database migrations** for three PostgreSQL tables with foreign keys and
+  unique constraints
+- **ExDoc configuration** with module grouping

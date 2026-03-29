@@ -10,13 +10,15 @@ defmodule RodarAsh.MixProject do
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       description: "Ash Framework integration for Rodar BPMN engine",
-      package: package()
+      package: package(),
+      docs: docs()
     ]
   end
 
   def application do
     [
-      extra_applications: [:logger]
+      extra_applications: [:logger],
+      mod: {RodarAsh.Application, []}
     ]
   end
 
@@ -30,7 +32,8 @@ defmodule RodarAsh.MixProject do
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
       {:phoenix_pubsub, "~> 2.0", optional: true},
-      {:jason, "~> 1.4"}
+      {:jason, "~> 1.4"},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end
 
@@ -39,6 +42,32 @@ defmodule RodarAsh.MixProject do
       name: "rodar_ash",
       licenses: ["Apache-2.0"],
       links: %{"GitHub" => "https://github.com/rodar-project/rodar_ash"}
+    ]
+  end
+
+  defp docs do
+    [
+      main: "Rodar.Ash",
+      source_url: "https://github.com/rodar-project/rodar_ash",
+      extras: ["README.md", "CHANGELOG.md"],
+      groups_for_modules: [
+        "Public API": [Rodar.Ash],
+        Resources: [
+          Rodar.Ash.ProcessDefinition,
+          Rodar.Ash.ProcessInstance,
+          Rodar.Ash.TaskInstance
+        ],
+        Runtime: [
+          Rodar.Ash.Runtime,
+          Rodar.Ash.ProcessTracker,
+          Rodar.Ash.DefinitionCache
+        ],
+        Infrastructure: [
+          Rodar.Ash.Domain,
+          Rodar.Ash.Repo,
+          RodarAsh.Application
+        ]
+      ]
     ]
   end
 end

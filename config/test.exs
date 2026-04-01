@@ -10,6 +10,10 @@ config :rodar_ash, Rodar.Ash.Repo,
 
 config :ash, :disable_async?, true
 
-config :rodar, :persistence, auto_dehydrate: false
+config :rodar, :persistence,
+  adapter: Rodar.Ash.Persistence,
+  auto_dehydrate: false
+
+config :rodar_ash, skip_rehydrator: true
 
 config :logger, level: :warning

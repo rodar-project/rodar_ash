@@ -52,15 +52,22 @@ defmodule RodarAsh.MixProject do
       extras: ["README.md", "CHANGELOG.md"],
       groups_for_modules: [
         "Public API": [Rodar.Ash],
+        "Public API": [Rodar.Ash],
         Resources: [
           Rodar.Ash.ProcessDefinition,
           Rodar.Ash.ProcessInstance,
-          Rodar.Ash.TaskInstance
+          Rodar.Ash.TaskInstance,
+          Rodar.Ash.ProcessSnapshot
         ],
         Runtime: [
           Rodar.Ash.Runtime,
           Rodar.Ash.ProcessTracker,
-          Rodar.Ash.DefinitionCache
+          Rodar.Ash.DefinitionCache,
+          Rodar.Ash.PubSub,
+          Rodar.Ash.Rehydrator
+        ],
+        Persistence: [
+          Rodar.Ash.Persistence
         ],
         Infrastructure: [
           Rodar.Ash.Domain,

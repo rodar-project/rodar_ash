@@ -39,6 +39,9 @@ Rodar.Ash (facade)              — Public API: deploy, start, complete_task, et
   ├─ Rodar.Ash.Runtime          — Core bridge: activate, wire hooks, sync state
   ├─ Rodar.Ash.ProcessTracker   — Bidirectional PID <-> instance_id mapping (ETS)
   ├─ Rodar.Ash.DefinitionCache  — Parsed BPMN cache + Rodar.Registry bridge (ETS)
+  ├─ Rodar.Ash.Persistence      — PostgreSQL adapter for Rodar.Persistence behaviour
+  ├─ Rodar.Ash.PubSub           — Optional Phoenix.PubSub event broadcasting
+  ├─ Rodar.Ash.Rehydrator       — Startup recovery of orphaned instances
   └─ Rodar.Ash.Repo             — AshPostgres repo (PG 16+)
 ```
 
@@ -49,6 +52,7 @@ Rodar.Ash (facade)              — Public API: deploy, start, complete_task, et
 | `ProcessDefinition` | `rodar_process_definitions` | `:read`, `:deploy`, `:deprecate` |
 | `ProcessInstance` | `rodar_process_instances` | `:read`, `:start`, `:sync_state` |
 | `TaskInstance` | `rodar_task_instances` | `:read`, `:pending`, `:for_lane`, `:create`, `:complete`, `:cancel` |
+| `ProcessSnapshot` | `rodar_process_snapshots` | `:read`, `:save` (upsert), `:delete_by_instance` |
 
 ### Custom Ash Changes
 
@@ -62,6 +66,9 @@ Rodar.Ash (facade)              — Public API: deploy, start, complete_task, et
 3. **State sync after activation returns** — batch-captures visited nodes rather than per-node DB writes. Hooks must never call back to the Rodar.Process GenServer (deadlock risk).
 4. **after_transaction for activation** — the DB record must be committed before engine hooks can create TaskInstance records with foreign keys.
 5. **Identity constraint** — `ProcessDefinition` has a unique identity on `(process_key, version)`.
+6. **PubSub at boundaries** — broadcasts happen after sync_state returns, never inside hooks (except task_created which uses non-blocking PubSub.broadcast).
+7. **Persistence via Ash resource** — the `Rodar.Persistence` behaviour is implemented by writing to `ProcessSnapshot` via Ash, not raw Ecto.
+8. **Rehydration re-registers definitions** — on startup, the Rehydrator ensures the DefinitionCache has the definition before calling `Rodar.Process.rehydrate/1`.
 
 ### Relationships
 
@@ -80,7 +87,7 @@ Rodar.Ash (facade)              — Public API: deploy, start, complete_task, et
 
 ## Implementation Status
 
-Phase 1 (MVP) is complete: full workflow execution from deploy through task completion with PostgreSQL persistence. See `PRD.md` for the roadmap (Phases 2-4: persistence adapter, PubSub, installer, GraphQL/JSON:API).
+Phase 1 (MVP) and Phase 2 (Persistence + PubSub) are complete. Full workflow execution with PostgreSQL persistence, snapshot-based recovery, and optional PubSub broadcasting. See `PRD.md` for the roadmap (Phases 3-4: installer, GraphQL/JSON:API).
 
 ## Commit Message Format
 

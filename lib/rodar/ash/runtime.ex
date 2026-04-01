@@ -27,7 +27,7 @@ defmodule Rodar.Ash.Runtime do
   `resume/3` returns.
   """
 
-  alias Rodar.Ash.{DefinitionCache, ProcessTracker}
+  alias Rodar.Ash.{DefinitionCache, ProcessTracker, PubSub}
 
   @doc """
   Activate a process instance in the Rodar engine.
@@ -53,7 +53,12 @@ defmodule Rodar.Ash.Runtime do
       Rodar.Process.activate(pid)
 
       # Sync after activate returns — safe to call back to the GenServer now
-      sync_state(instance.id)
+      status = sync_state(instance.id)
+
+      PubSub.broadcast(instance.id, process_key, {
+        status_event(status),
+        %{instance_id: instance.id, process_key: process_key, status: status}
+      })
 
       {:ok, pid}
     end
@@ -73,7 +78,25 @@ defmodule Rodar.Ash.Runtime do
     with {:ok, pid} <- ProcessTracker.lookup(task_instance.process_instance_id),
          :ok <- resume_in_engine(pid, task_instance, output_data),
          {:ok, completed_task} <- mark_task_completed(task_instance, output_data) do
-      sync_state(task_instance.process_instance_id)
+      status = sync_state(task_instance.process_instance_id)
+
+      PubSub.broadcast_instance(task_instance.process_instance_id, {
+        :task_completed,
+        %{
+          instance_id: task_instance.process_instance_id,
+          task_id: task_instance.id,
+          node_id: task_instance.node_id,
+          output_data: output_data
+        }
+      })
+
+      if status in [:completed, :error] do
+        PubSub.broadcast_instance(task_instance.process_instance_id, {
+          status_event(status),
+          %{instance_id: task_instance.process_instance_id, status: status}
+        })
+      end
+
       {:ok, completed_task}
     end
   end
@@ -87,7 +110,7 @@ defmodule Rodar.Ash.Runtime do
   IMPORTANT: Must only be called from outside the Rodar process
   (not from hooks), to avoid GenServer deadlocks.
   """
-  @spec sync_state(String.t()) :: :ok | {:error, any()}
+  @spec sync_state(String.t()) :: atom() | {:error, any()}
   def sync_state(instance_id) do
     with {:ok, pid} <- ProcessTracker.lookup(instance_id) do
       status = resolve_status(pid)
@@ -113,7 +136,7 @@ defmodule Rodar.Ash.Runtime do
       |> Ash.Changeset.for_update(:sync_state, params, domain: Rodar.Ash.Domain)
       |> Ash.update(domain: Rodar.Ash.Domain)
 
-      :ok
+      status
     end
   end
 
@@ -140,11 +163,27 @@ defmodule Rodar.Ash.Runtime do
         )
         |> Ash.update(domain: Rodar.Ash.Domain)
 
+        PubSub.broadcast_instance(instance_id, {
+          :instance_terminated,
+          %{instance_id: instance_id}
+        })
+
         :ok
 
       :error ->
         {:error, "no live process found for instance #{instance_id}"}
     end
+  end
+
+  @doc """
+  Wire hooks on a rehydrated process instance.
+
+  Called by `Rodar.Ash.Rehydrator` after restoring a process from a snapshot.
+  Registers the same `:after_node` hooks that `activate_instance/2` would.
+  """
+  @spec wire_hooks_for_rehydration(pid(), String.t(), Ash.Resource.record()) :: :ok
+  def wire_hooks_for_rehydration(context, instance_id, definition) do
+    wire_hooks(context, instance_id, definition)
   end
 
   # -- Private --
@@ -200,20 +239,37 @@ defmodule Rodar.Ash.Runtime do
 
     input_data = Rodar.Context.get(context, :data) || %{}
 
-    Rodar.Ash.TaskInstance
-    |> Ash.Changeset.for_create(
-      :create,
-      %{
-        node_id: node_id,
-        node_name: node_name,
-        lane_name: lane_name,
-        task_type: task_type,
-        input_data: input_data,
-        process_instance_id: instance_id
-      },
-      domain: Rodar.Ash.Domain
-    )
-    |> Ash.create(domain: Rodar.Ash.Domain)
+    case Rodar.Ash.TaskInstance
+         |> Ash.Changeset.for_create(
+           :create,
+           %{
+             node_id: node_id,
+             node_name: node_name,
+             lane_name: lane_name,
+             task_type: task_type,
+             input_data: input_data,
+             process_instance_id: instance_id
+           },
+           domain: Rodar.Ash.Domain
+         )
+         |> Ash.create(domain: Rodar.Ash.Domain) do
+      {:ok, task} ->
+        PubSub.broadcast_instance(instance_id, {
+          :task_created,
+          %{
+            instance_id: instance_id,
+            task_id: task.id,
+            node_id: node_id,
+            node_name: node_name,
+            lane_name: lane_name
+          }
+        })
+
+        {:ok, task}
+
+      error ->
+        error
+    end
   end
 
   defp resume_in_engine(pid, task_instance, output_data) do
@@ -268,4 +324,10 @@ defmodule Rodar.Ash.Runtime do
     |> Enum.filter(&is_binary/1)
     |> Enum.uniq()
   end
+
+  defp status_event(:completed), do: :instance_completed
+  defp status_event(:error), do: :instance_error
+  defp status_event(:terminated), do: :instance_terminated
+  defp status_event(:suspended), do: :instance_started
+  defp status_event(_), do: :instance_started
 end

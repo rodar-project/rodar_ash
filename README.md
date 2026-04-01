@@ -113,6 +113,9 @@ Rodar.Ash (facade API)
   +-- Rodar.Ash.Runtime         (Ash <-> Rodar engine bridge)
   +-- Rodar.Ash.ProcessTracker  (PID <-> instance ID mapping)
   +-- Rodar.Ash.DefinitionCache (parsed BPMN cache + Registry bridge)
+  +-- Rodar.Ash.Persistence     (PostgreSQL snapshot adapter)
+  +-- Rodar.Ash.PubSub          (optional Phoenix.PubSub events)
+  +-- Rodar.Ash.Rehydrator      (startup recovery of orphaned instances)
   +-- Rodar.Ash.Repo            (AshPostgres, PG 16+)
 ```
 
@@ -120,6 +123,33 @@ Rodar.Ash (facade API)
 creates a database record, then the `after_transaction` hook starts a Rodar
 engine process, wires hooks to create `TaskInstance` records when user tasks
 are reached, and syncs state back to the database after execution settles.
+
+### Persistence
+
+Processes survive server restarts. The Rodar engine automatically dehydrates
+process state when a user task suspends execution. On restart, the
+`Rehydrator` recovers orphaned instances from their snapshots.
+
+### PubSub (optional)
+
+Subscribe to real-time workflow events for building live UIs:
+
+```elixir
+# config/config.exs
+config :rodar_ash, :pubsub, name: MyApp.PubSub
+
+# In a LiveView or GenServer
+Rodar.Ash.PubSub.subscribe(instance.id)
+
+# Receive events
+def handle_info({:task_created, %{node_name: name}}, socket) do
+  # A new task is ready
+end
+
+def handle_info({:instance_completed, _}, socket) do
+  # Workflow finished
+end
+```
 
 ## License
 

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **PostgreSQL persistence adapter** (`Rodar.Ash.Persistence`) — Implements
+  `Rodar.Persistence` behaviour, storing serialized engine snapshots in the
+  database so processes survive server restarts
+- **Process snapshot resource** (`Rodar.Ash.ProcessSnapshot`) — Ash resource
+  for storing binary-serialized engine state with upsert support
+- **PubSub integration** (`Rodar.Ash.PubSub`) — Optional Phoenix.PubSub
+  wrapper broadcasting lifecycle events (instance started/completed/terminated,
+  task created/completed) on per-instance and per-process topics
+- **Startup rehydration** (`Rodar.Ash.Rehydrator`) — Recovers orphaned
+  instances on application restart by loading snapshots, re-registering
+  definitions, and rewiring hooks
+- **Snapshot retention** — Configurable cleanup of expired snapshots for
+  completed/terminated instances via `retention_days` setting
+- **PubSub broadcasts in Runtime** — Lifecycle events emitted after
+  activation, task creation, task completion, and termination
+
 ## [0.1.0] - 2026-03-29
 
 ### Added

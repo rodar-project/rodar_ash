@@ -32,6 +32,7 @@ defmodule RodarAsh.MixProject do
       {:ash, "~> 3.0"},
       {:ash_postgres, "~> 2.0"},
       {:phoenix_pubsub, "~> 2.0", optional: true},
+      {:phoenix_live_view, "~> 1.0", optional: true},
       {:jason, "~> 1.4"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
@@ -49,9 +50,16 @@ defmodule RodarAsh.MixProject do
     [
       main: "Rodar.Ash",
       source_url: "https://github.com/rodar-project/rodar_ash",
-      extras: ["README.md", "CHANGELOG.md"],
+      extras: [
+        "README.md",
+        "CHANGELOG.md",
+        "guides/installation.md",
+        "guides/liveview.md"
+      ],
+      groups_for_extras: [
+        Guides: ~r/guides\/.*/
+      ],
       groups_for_modules: [
-        "Public API": [Rodar.Ash],
         "Public API": [Rodar.Ash],
         Resources: [
           Rodar.Ash.ProcessDefinition,
@@ -65,6 +73,10 @@ defmodule RodarAsh.MixProject do
           Rodar.Ash.DefinitionCache,
           Rodar.Ash.PubSub,
           Rodar.Ash.Rehydrator
+        ],
+        LiveView: [
+          Rodar.Ash.Components,
+          Rodar.Ash.Live
         ],
         Persistence: [
           Rodar.Ash.Persistence

@@ -82,12 +82,13 @@ Rodar.Ash (facade)              — Public API: deploy, start, complete_task, et
 - **ash** (~> 3.0) — Resource/domain framework
 - **ash_postgres** (~> 2.0) — PostgreSQL data layer
 - **phoenix_pubsub** (~> 2.0, optional) — Real-time event broadcasting
+- **phoenix_live_view** (~> 1.0, optional) — LiveView components
 - **jason** (~> 1.4) — JSON encoding
 - **ex_doc** (~> 0.34, dev only) — Documentation generation
 
 ## Implementation Status
 
-Phase 1 (MVP) and Phase 2 (Persistence + PubSub) are complete. Full workflow execution with PostgreSQL persistence, snapshot-based recovery, and optional PubSub broadcasting. See `PRD.md` for the roadmap (Phases 3-4: installer, GraphQL/JSON:API).
+Phase 1 (MVP) and Phase 2 (Persistence + PubSub) are complete. Full workflow execution with PostgreSQL persistence, snapshot-based recovery, and optional PubSub broadcasting. Phase 3 (Installer + LiveView) adds `mix rodar_ash.install` and optional LiveView components. See `PRD.md` for the roadmap (Phase 4: GraphQL/JSON:API).
 
 ## Commit Message Format
 

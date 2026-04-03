@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **Igniter installer** (`mix rodar_ash.install`) — One-command setup that
+  configures repo, domain, config files, test helpers, task aliases, and
+  generates database migrations
+- **LiveView components** (`Rodar.Ash.Components`) — Functional components
+  for rendering task lists, process status badges, and process detail views
+  with `data-rodar-*` attributes for CSS styling
+- **LiveView helpers** (`Rodar.Ash.Live`) — PubSub subscription helpers for
+  real-time workflow monitoring in LiveView
+- **Installation guide** and **LiveView integration guide**
 - **PostgreSQL persistence adapter** (`Rodar.Ash.Persistence`) — Implements
   `Rodar.Persistence` behaviour, storing serialized engine snapshots in the
   database so processes survive server restarts
